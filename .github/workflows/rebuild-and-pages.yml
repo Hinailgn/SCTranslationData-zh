@@ -1,0 +1,68 @@
+name: Verify, Rebuild Index & Deploy Pages
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'meta/manifest.json'
+      - 'meta/catalog-status.json'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: scdata-pages-deploy
+  cancel-in-progress: false
+
+env:
+  LANG: C.UTF-8
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck and unit tests
+        run: |
+          pnpm typecheck
+          pnpm test
+
+      - name: Rebuild catalog status index & manifest
+        run: pnpm run build:index
+
+      - name: Commit refreshed index back to main if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add meta/catalog-status.json meta/manifest.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(meta): rebuild catalog index [skip ci]"
+            git push origin main
+          fi
+
+      - name: Build GitHub Pages bundle
+        run: pnpm run build:pages
+
+      - name: Deploy dist-pages to gh-pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dist-pages
+          publish_branch: gh-pages
+          force_orphan: true
+          commit_message: "deploy: publish SCTranslationData-zh hot-update index & templates"

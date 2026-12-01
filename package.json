@@ -1,0 +1,27 @@
+{
+  "name": "sctranslationdata-zh",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.23.0",
+  "description": "偶像大师闪耀色彩（ShinyColors）新一代结构化中文汉化资源仓库与自动化索引门禁",
+  "license": "MIT",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "lint": "tsx scripts/lint-repo.ts",
+    "build:index": "tsx scripts/build-index.ts",
+    "build:pages": "tsx scripts/build-pages.ts",
+    "gatekeeper": "tsx scripts/gatekeeper-check.ts"
+  },
+  "dependencies": {
+    "papaparse": "^5.5.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/papaparse": "^5.3.16",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.3",
+    "vitest": "^3.2.4"
+  }
+}
