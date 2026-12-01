@@ -222,11 +222,15 @@ async function main(): Promise<void> {
             }
           }
 
-          // Fill missing card/event name or title
-          if (
-            rawName &&
-            (!existing.cardOrEventName || existing.cardOrEventName === existing.typeLabel || existing.cardOrEventName === '—')
-          ) {
+          // Update card/event/arc name, subCategory, chapterKey, and suggestedPath cleanly
+          const isGenericName =
+            !existing.cardOrEventName ||
+            existing.cardOrEventName === existing.typeLabel ||
+            existing.cardOrEventName === '—' ||
+            /^(?:角色剧情|活动剧情|特别剧情|培育剧情|主页剧情|其他剧情)$/.test(existing.cardOrEventName);
+
+          const authoritativeGroup = key === 'produceIdolEvents' || key === 'supportIdolEvents' || key === 'gameEvents';
+          if (rawName && (authoritativeGroup || isGenericName)) {
             existing.cardOrEventName =
               key === 'produceIdolEvents' || key === 'supportIdolEvents'
                 ? normalizeArcOrCardFolder(rawName, charDef?.nameJp)
@@ -234,6 +238,34 @@ async function main(): Promise<void> {
           }
           if (comm.title && (!existing.title || existing.title === existing.storyId)) {
             existing.title = comm.name ? `${comm.name} ${comm.title}`.trim() : comm.title.trim();
+          }
+
+          if (authoritativeGroup || isGenericName) {
+            existing.subCategory = subCatForGroup(key, cat);
+            existing.typeLabel = typeLabelForGroup(key, cat);
+            if (!existing.charId && charDef) {
+              existing.charId = charDef.id;
+              existing.charNameJp = charDef.nameJp;
+              existing.charNameZh = charDef.nameZh;
+              existing.unitId = charDef.unitId;
+            }
+            const nextChapterKey =
+              cat === 'game_event_communications'
+                ? `event:${existing.cardOrEventName}`
+                : cat === 'produce_events'
+                  ? `pe:${existing.charId ?? 'other'}:${existing.cardOrEventName}`
+                  : cat === 'special_communications' || cat === 'character_special_communications'
+                    ? `sp:${existing.cardOrEventName}`
+                    : `${cat}:${existing.charId ?? 'other'}:${existing.cardOrEventName}`;
+            existing.chapterKey = nextChapterKey;
+            existing.suggestedPath = buildCanonicalStoryRelPath({
+              cat,
+              storyId,
+              charNameJp: existing.charNameJp ?? charDef?.nameJp ?? null,
+              cardOrEventName: existing.cardOrEventName,
+              episodeTitle: existing.title,
+              part: existing.part,
+            });
           }
 
           // Ensure template exists on disk
@@ -323,6 +355,18 @@ async function main(): Promise<void> {
       }
     } catch {
       // Raw JSON may not be cached yet on sc-viewer; skip gracefully and retry on next daily sync
+    }
+  }
+
+  // Anti-collapse safeguard: ensure remaining generic buckets never merge unrelated cards/events together
+  for (const rec of byInfo.values()) {
+    if (
+      rec.chapterKey.endsWith(':角色剧情') ||
+      rec.chapterKey === 'sp:特别剧情' ||
+      rec.chapterKey === 'event:活动剧情'
+    ) {
+      const prefix = rec.storyId.length > 2 ? rec.storyId.slice(0, -2) : rec.storyId;
+      rec.chapterKey = `${rec.cat}:${rec.charId ?? 'other'}:ch_${prefix}`;
     }
   }
 
