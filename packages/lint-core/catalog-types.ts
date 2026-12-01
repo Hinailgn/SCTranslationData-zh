@@ -52,6 +52,22 @@ export interface CatalogStoryEntry extends StoryBaseRecord {
   hasTemplate: boolean;
 }
 
+export interface PlaceholderChapterRecord {
+  chapterKey: string;
+  unitId: string;
+  charId: string | null;
+  charNameJp: string | null;
+  charNameZh: string | null;
+  subCategory: StorySubCategory;
+  typeLabel: string;
+  title: string;
+  releaseDate: string | null;
+  cardCode: string | null;
+  thumbPath: string | null;
+  cardArtPath: string | null;
+  fesArtPath: string | null;
+}
+
 export interface CatalogChapterGroup {
   chapterKey: string;
   unitId: string;
@@ -68,6 +84,7 @@ export interface CatalogChapterGroup {
   thumbPath?: string | null;
   cardArtPath?: string | null;
   fesArtPath?: string | null;
+  isPlaceholder?: boolean;
   storyIds: string[];
   totalStories: number;
   humanFullCount: number;

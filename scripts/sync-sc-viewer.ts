@@ -8,6 +8,7 @@ import {
   isStoryPath,
   normalizeArcOrCardFolder,
   normalizeStoryPath,
+  type PlaceholderChapterRecord,
   type RawStoryJsonItem,
   type StoryBaseRecord,
   type StorySubCategory,
@@ -158,8 +159,10 @@ async function main(): Promise<void> {
     version: number;
     generatedAt: string;
     stories: StoryBaseRecord[];
+    placeholders?: PlaceholderChapterRecord[];
   };
   const byInfo = new Map<string, StoryBaseRecord>(baseDoc.stories.map((s) => [s.infoPath, s]));
+  const placeholderMap = new Map<string, PlaceholderChapterRecord>();
 
   console.info(`[sync:sc-viewer] Fetching master catalog from ${SC_VIEWER_NAME_API} ...`);
   const scv = await fetchJsonWithRetry<ScvCatalogResponse>(SC_VIEWER_NAME_API);
@@ -186,8 +189,40 @@ async function main(): Promise<void> {
       const charDef = charCode ? findCharacterByGameCode(charCode) : null;
       const unitId = charDef?.unitId ?? (item.unitId ? UNIT_ID_BY_SCV[String(item.unitId)] : undefined) ?? 'other';
       const rawName = (item.name ?? '').trim();
+      const comms = item.communications ?? [];
 
-      for (const comm of item.communications ?? []) {
+      // If a card/arc on sc-viewer.top has 0 communications yet, create a placeholder chapter record
+      // so 100% of cards appear in the catalog with cardCode, date, and HD artwork!
+      if (comms.length === 0 && rawName) {
+        const cardOrEventName =
+          key === 'produceIdolEvents' || key === 'supportIdolEvents'
+            ? normalizeArcOrCardFolder(rawName, charDef?.nameJp)
+            : rawName;
+        const catGuess = key === 'gameEvents' ? 'game_event_communications' : 'produce_events';
+        const subCategory = subCatForGroup(key, catGuess);
+        const typeLabel = typeLabelForGroup(key, catGuess);
+        const placeholderKey = art.cardCode
+          ? `placeholder:${key}:${art.cardCode}`
+          : `placeholder:${key}:${charDef?.id ?? 'other'}:${cardOrEventName}`;
+        placeholderMap.set(placeholderKey, {
+          chapterKey: placeholderKey,
+          unitId,
+          charId: charDef?.id ?? null,
+          charNameJp: charDef?.nameJp ?? null,
+          charNameZh: charDef?.nameZh ?? null,
+          subCategory,
+          typeLabel,
+          title: cardOrEventName,
+          releaseDate,
+          cardCode: art.cardCode,
+          thumbPath: art.thumbPath,
+          cardArtPath: art.cardArtPath,
+          fesArtPath: art.fesArtPath,
+        });
+        continue;
+      }
+
+      for (const comm of comms) {
         if (!comm.jsonPath) continue;
         const infoPath = normalizeStoryPath(comm.jsonPath);
         if (!isStoryPath(infoPath)) continue;
@@ -370,8 +405,11 @@ async function main(): Promise<void> {
     }
   }
 
-  // Save sorted story-base-catalog.json
+  // Save sorted story-base-catalog.json (including all placeholder cards/arcs)
   const updatedStories = Array.from(byInfo.values()).sort((a, b) => a.infoPath.localeCompare(b.infoPath));
+  const placeholders = Array.from(placeholderMap.values()).sort((a, b) =>
+    a.chapterKey.localeCompare(b.chapterKey),
+  );
   writeTextUtf8(
     baseCatalogPath,
     JSON.stringify(
@@ -379,6 +417,7 @@ async function main(): Promise<void> {
         version: baseDoc.version ?? 1,
         generatedAt: new Date().toISOString(),
         stories: updatedStories,
+        placeholders,
       },
       null,
       2,
@@ -387,7 +426,7 @@ async function main(): Promise<void> {
 
   console.info(
     `[sync:sc-viewer] Completed in ${((Date.now() - t0) / 1000).toFixed(1)}s: ` +
-      `total=${updatedStories.length}, newStories=${newStoriesAdded}, cardCodesAttached=${cardCodesAttached}, ` +
+      `total=${updatedStories.length}, placeholders=${placeholders.length}, newStories=${newStoriesAdded}, cardCodesAttached=${cardCodesAttached}, ` +
       `datesFilled=${datesFilled}, datesCorrected=${datesCorrected}, templatesDownloaded=${templatesDownloaded}`,
   );
 }

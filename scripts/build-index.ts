@@ -13,6 +13,7 @@ import {
   type CatalogStatusIndex,
   type CatalogStoryEntry,
   type OwnershipLedger,
+  type PlaceholderChapterRecord,
   type RepoManifest,
   type StoryBaseRecord,
   type StoryTranslationStatus,
@@ -40,8 +41,11 @@ export function buildIndex(rootDir = ROOT): {
   const ownershipPath = path.join(metaDir, 'ownership.json');
 
   const baseData = fs.existsSync(baseCatalogPath)
-    ? (JSON.parse(readTextUtf8(baseCatalogPath)) as { stories: StoryBaseRecord[] })
-    : { stories: [] };
+    ? (JSON.parse(readTextUtf8(baseCatalogPath)) as {
+        stories: StoryBaseRecord[];
+        placeholders?: PlaceholderChapterRecord[];
+      })
+    : { stories: [], placeholders: [] };
   const baseByInfo = new Map<string, StoryBaseRecord>();
   for (const s of baseData.stories) {
     baseByInfo.set(s.infoPath, s);
@@ -252,6 +256,44 @@ export function buildIndex(rootDir = ROOT): {
     if (s.translator && !ch.translators.includes(s.translator)) {
       ch.translators.push(s.translator);
     }
+  }
+
+  // Merge placeholder cards/arcs from sc-viewer.top that have 0 linked stories yet
+  const existingCardCodes = new Set<string>();
+  const existingTitleCharKeys = new Set<string>();
+  for (const ch of chapterMap.values()) {
+    if (ch.cardCode) existingCardCodes.add(ch.cardCode);
+    existingTitleCharKeys.add(`${ch.charId ?? 'other'}::${ch.title}`);
+  }
+  for (const ph of baseData.placeholders ?? []) {
+    if (ph.cardCode && existingCardCodes.has(ph.cardCode)) continue;
+    if (!ph.cardCode && existingTitleCharKeys.has(`${ph.charId ?? 'other'}::${ph.title}`)) continue;
+    const year = ph.releaseDate && /^\d{4}/.test(ph.releaseDate) ? ph.releaseDate.slice(0, 4) : '未归档日期';
+    chapterMap.set(ph.chapterKey, {
+      chapterKey: ph.chapterKey,
+      unitId: ph.unitId,
+      charId: ph.charId,
+      charNameJp: ph.charNameJp,
+      charNameZh: ph.charNameZh,
+      subCategory: ph.subCategory,
+      typeLabel: ph.typeLabel,
+      title: ph.title,
+      releaseDate: ph.releaseDate,
+      year,
+      timelineOrder: 950000,
+      cardCode: ph.cardCode,
+      thumbPath: ph.thumbPath,
+      cardArtPath: ph.cardArtPath,
+      fesArtPath: ph.fesArtPath,
+      isPlaceholder: true,
+      storyIds: [],
+      totalStories: 0,
+      humanFullCount: 0,
+      humanPartialCount: 0,
+      aiOnlyCount: 0,
+      untranslatedCount: 0,
+      translators: [],
+    });
   }
 
   const chapters = Array.from(chapterMap.values()).sort((a, b) => {
