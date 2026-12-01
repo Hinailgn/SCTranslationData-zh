@@ -1,0 +1,75 @@
+name: Daily Sync New Cards from sc-viewer.top (11:30 CST)
+
+on:
+  schedule:
+    # Daily at 03:30 UTC = 11:30 Beijing Time (UTC+8)
+    - cron: '30 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: scdata-daily-sc-viewer-sync
+  cancel-in-progress: false
+
+env:
+  LANG: C.UTF-8
+
+jobs:
+  sync-sc-viewer:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Sync card codes, dates, new cards & raw templates from sc-viewer.top
+        run: pnpm run sync:sc-viewer
+
+      - name: Rebuild catalog-status.json & manifest.json
+        run: pnpm run build:index
+
+      - name: Run typecheck & tests
+        run: |
+          pnpm typecheck
+          pnpm test
+
+      - name: Commit & push synced catalog/templates to main if changed
+        id: commit
+        run: |
+          git config user.name "sczh-sync[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add meta/story-base-catalog.json meta/catalog-status.json meta/manifest.json templates/story/
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(sync): daily 11:30 sc-viewer.top card & template sync [skip ci]"
+            git push origin main
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build Pages bundle
+        if: steps.commit.outputs.changed == 'true' || github.event_name == 'workflow_dispatch'
+        run: pnpm run build:pages
+
+      - name: Deploy refreshed hot-update index to gh-pages
+        if: steps.commit.outputs.changed == 'true' || github.event_name == 'workflow_dispatch'
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dist-pages
+          publish_branch: gh-pages
+          force_orphan: true
+          commit_message: "deploy: daily 11:30 sc-viewer.top card sync"

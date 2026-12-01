@@ -29,6 +29,14 @@ export interface StoryBaseRecord {
   timelineOrder: number;
   totalLines: number;
   suggestedPath: string;
+  /** 10-digit card ID or 5-digit event ID synced from sc-viewer.top */
+  cardCode?: string | null;
+  /** Relative thumbnail path under https://service.sc-viewer.top/convert/cache/ */
+  thumbPath?: string | null;
+  /** Relative HD card illustration path under https://service.sc-viewer.top/convert/cache/ */
+  cardArtPath?: string | null;
+  /** Relative HD Fes awakened illustration path (P-cards only) */
+  fesArtPath?: string | null;
 }
 
 export interface CatalogStoryEntry extends StoryBaseRecord {
@@ -56,6 +64,10 @@ export interface CatalogChapterGroup {
   releaseDate: string | null;
   year: string;
   timelineOrder: number;
+  cardCode?: string | null;
+  thumbPath?: string | null;
+  cardArtPath?: string | null;
+  fesArtPath?: string | null;
   storyIds: string[];
   totalStories: number;
   humanFullCount: number;

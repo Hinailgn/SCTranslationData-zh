@@ -217,6 +217,10 @@ export function buildIndex(rootDir = ROOT): {
         releaseDate: s.releaseDate,
         year,
         timelineOrder: s.timelineOrder,
+        cardCode: s.cardCode ?? null,
+        thumbPath: s.thumbPath ?? null,
+        cardArtPath: s.cardArtPath ?? null,
+        fesArtPath: s.fesArtPath ?? null,
         storyIds: [],
         totalStories: 0,
         humanFullCount: 0,
@@ -241,6 +245,10 @@ export function buildIndex(rootDir = ROOT): {
     if (s.timelineOrder < ch.timelineOrder) {
       ch.timelineOrder = s.timelineOrder;
     }
+    if (!ch.cardCode && s.cardCode) ch.cardCode = s.cardCode;
+    if (!ch.thumbPath && s.thumbPath) ch.thumbPath = s.thumbPath;
+    if (!ch.cardArtPath && s.cardArtPath) ch.cardArtPath = s.cardArtPath;
+    if (!ch.fesArtPath && s.fesArtPath) ch.fesArtPath = s.fesArtPath;
     if (s.translator && !ch.translators.includes(s.translator)) {
       ch.translators.push(s.translator);
     }

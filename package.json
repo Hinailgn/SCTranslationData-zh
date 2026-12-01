@@ -12,6 +12,7 @@
     "lint": "tsx scripts/lint-repo.ts",
     "build:index": "tsx scripts/build-index.ts",
     "build:pages": "tsx scripts/build-pages.ts",
+    "sync:sc-viewer": "tsx scripts/sync-sc-viewer.ts",
     "gatekeeper": "tsx scripts/gatekeeper-check.ts"
   },
   "dependencies": {
